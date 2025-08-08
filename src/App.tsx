@@ -1,11 +1,17 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import "./App.css";
 import { AppointmentForm } from "./components/AppointmentForm";
 import { AppointmentsTable } from "./components/AppointmentsTable";
 import TotalAppointmentsCard from "./components/TotalAppointmentsCard";
 import { useAppointments } from "./hooks/useAppointments";
-import { EditAppointmentForm } from "./components/EditAppointmentForm";
 import type { Appointment } from "./types";
+
+// Lazy-load the Edit modal (named export -> map to default)
+const EditAppointmentForm = lazy(() =>
+  import("./components/EditAppointmentForm").then((m) => ({
+    default: m.EditAppointmentForm,
+  }))
+);
 
 /**
  * Root component of the Appointment Booking System.
@@ -58,10 +64,13 @@ function App() {
             <button className="close-icon" onClick={handleCloseModal}>
               ✖
             </button>
-            <EditAppointmentForm
-              appointment={editingAppointment}
-              onClose={handleCloseModal}
-            />
+
+            <Suspense fallback={<div style={{ padding: 16 }}>Loading…</div>}>
+              <EditAppointmentForm
+                appointment={editingAppointment}
+                onClose={handleCloseModal}
+              />
+            </Suspense>
           </div>
         </div>
       )}
