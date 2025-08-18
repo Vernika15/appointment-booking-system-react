@@ -14,3 +14,7 @@ export async function createAppointment(
   const { data } = await http.post<ApiAppointment>("/appointments", body);
   return toAppointment(data);
 }
+
+export async function deleteAppointmentById(id: string): Promise<void> {
+  await http.delete(`/appointments/${id}`);
+}

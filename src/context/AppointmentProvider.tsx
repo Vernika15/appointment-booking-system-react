@@ -10,6 +10,7 @@ import type { Appointment } from "../types";
 import {
   createAppointment as apiCreateAppointment,
   fetchAppointments as apiFetchAppointments,
+  deleteAppointmentById as apiDeleteAppointment,
 } from "../services/appointments";
 import { ALL_SLOTS } from "../data/doctors";
 
@@ -97,10 +98,16 @@ export const AppointmentProvider: React.FC<PropsWithChildren> = ({
     );
   };
 
-  const deleteAppointment: AppointmentsCtx["deleteAppointment"] = async (
-    id
-  ) => {
-    setAppointments((prev) => prev.filter((x) => x.id !== id));
+  const deleteAppointment = async (id: string) => {
+    setError(null);
+    try {
+      await apiDeleteAppointment(id);
+      setAppointments((prev) => prev.filter((x) => x.id !== id));
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : String(e);
+      setError(msg || "Failed to delete appointment");
+      throw e;
+    }
   };
 
   const value = useMemo<AppointmentsCtx>(
