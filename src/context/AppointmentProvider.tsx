@@ -7,7 +7,10 @@ import React, {
 } from "react";
 import type { PropsWithChildren } from "react";
 import type { Appointment } from "../types";
-import { createAppointment as apiCreateAppointment } from "../services/appointments";
+import {
+  createAppointment as apiCreateAppointment,
+  fetchAppointments as apiFetchAppointments,
+} from "../services/appointments";
 import { ALL_SLOTS } from "../data/doctors";
 
 export type AppointmentsCtx = {
@@ -16,6 +19,7 @@ export type AppointmentsCtx = {
   editAppointment: (id: string, patch: Partial<Appointment>) => Promise<void>;
   deleteAppointment: (id: string) => Promise<void>;
   getAvailableSlots: (doctorName: string, date: string) => string[];
+  initialLoading: boolean;
   loading: boolean;
   error: string | null;
 };
@@ -23,37 +27,29 @@ export type AppointmentsCtx = {
 // 👉 Ensure this is a **named export**
 export const AppointmentContext = createContext<AppointmentsCtx | null>(null);
 
-const LS_KEY = "appointments";
-
-function readFromStorage(): Appointment[] {
-  try {
-    const raw = localStorage.getItem(LS_KEY);
-    return raw ? (JSON.parse(raw) as Appointment[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeToStorage(list: Appointment[]) {
-  try {
-    localStorage.setItem(LS_KEY, JSON.stringify(list));
-  } catch {}
-}
-
 export const AppointmentProvider: React.FC<PropsWithChildren> = ({
   children,
 }) => {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [initialLoading, setInitialLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    setAppointments(readFromStorage());
+    (async () => {
+      try {
+        setError(null);
+        setInitialLoading(true);
+        const list = await apiFetchAppointments();
+        setAppointments(list);
+      } catch (e: unknown) {
+        const msg = e instanceof Error ? e.message : String(e);
+        setError(msg || "Failed to load appointments");
+      } finally {
+        setInitialLoading(false);
+      }
+    })();
   }, []);
-
-  useEffect(() => {
-    writeToStorage(appointments);
-  }, [appointments]);
 
   const getAvailableSlots: AppointmentsCtx["getAvailableSlots"] = (
     doctorName,
@@ -114,10 +110,11 @@ export const AppointmentProvider: React.FC<PropsWithChildren> = ({
       editAppointment,
       deleteAppointment,
       getAvailableSlots,
+      initialLoading,
       loading,
       error,
     }),
-    [appointments, loading, error]
+    [appointments, initialLoading, loading, error]
   );
 
   return (

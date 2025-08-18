@@ -17,14 +17,6 @@ export const AppointmentForm: React.FC<Props> = ({
   selectedAppointment,
   setSelectedAppointment,
 }) => {
-  // const {
-  //   addAppointment,
-  //   updateAppointment,
-  //   selectedAppointment,
-  //   setSelectedAppointment,
-  //   getAvailableSlots,
-  // } = useAppointments();
-
   const { addAppointment, getAvailableSlots, loading, error } =
     useAppointments();
 
@@ -35,7 +27,6 @@ export const AppointmentForm: React.FC<Props> = ({
   const [doctorId, setDoctorId] = useState<string | undefined>(undefined);
   const [slot, setSlot] = useState("");
   const [purpose, setPurpose] = useState("");
-  // const [availableSlots, setAvailableSlots] = useState<string[]>([]);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   /**
