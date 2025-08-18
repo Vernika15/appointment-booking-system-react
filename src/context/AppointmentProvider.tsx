@@ -1,99 +1,138 @@
-import React, { useEffect, useState } from "react";
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import type { PropsWithChildren } from "react";
 import type { Appointment } from "../types";
-import { loadAppointments, saveAppointments } from "../utils/localStorage";
-import { doctors } from "../data/doctors";
-import { AppointmentContext } from "./AppointmentContext";
+import { createAppointment as apiCreateAppointment } from "../services/appointments";
+import { ALL_SLOTS } from "../data/doctors";
 
-/**
- * AppointmentProvider component wraps the application with context state and functions
- * related to appointment management. It handles all CRUD operations and slot availability logic.
- *
- * @param {Object} props
- * @param {React.ReactNode} props.children - The child components to be wrapped with context.
- * @returns {JSX.Element} Provider component with appointment-related state and handlers.
- */
-export const AppointmentProvider: React.FC<{ children: React.ReactNode }> = ({
+export type AppointmentsCtx = {
+  appointments: Appointment[];
+  addAppointment: (a: Omit<Appointment, "id">) => Promise<void>;
+  editAppointment: (id: string, patch: Partial<Appointment>) => Promise<void>;
+  deleteAppointment: (id: string) => Promise<void>;
+  getAvailableSlots: (doctorName: string, date: string) => string[];
+  loading: boolean;
+  error: string | null;
+};
+
+// 👉 Ensure this is a **named export**
+export const AppointmentContext = createContext<AppointmentsCtx | null>(null);
+
+const LS_KEY = "appointments";
+
+function readFromStorage(): Appointment[] {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    return raw ? (JSON.parse(raw) as Appointment[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeToStorage(list: Appointment[]) {
+  try {
+    localStorage.setItem(LS_KEY, JSON.stringify(list));
+  } catch {}
+}
+
+export const AppointmentProvider: React.FC<PropsWithChildren> = ({
   children,
 }) => {
-  const [appointments, setAppointments] = useState<Appointment[]>(
-    loadAppointments()
-  );
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const [selectedAppointment, setSelectedAppointment] =
-    useState<Appointment | null>(null);
-
-  // Load appointments from localStorage on initial render
   useEffect(() => {
-    setAppointments(loadAppointments());
+    setAppointments(readFromStorage());
   }, []);
 
-  // Persist appointments to localStorage whenever they change
   useEffect(() => {
-    saveAppointments(appointments);
+    writeToStorage(appointments);
   }, [appointments]);
 
-  /**
-   * Adds a new appointment and saves to localStorage
-   * @param {Appointment} appointment - Appointment to be added
-   */
-  const addAppointment = (appointment: Appointment) => {
-    const updated = [...appointments, appointment];
-    setAppointments(updated);
-    saveAppointments(updated);
-  };
-
-  /**
-   * Updates an existing appointment and saves to localStorage
-   * @param {Appointment} updatedAppt - Updated appointment object
-   */
-  const updateAppointment = (updatedAppt: Appointment) => {
-    const updated = appointments.map((a) =>
-      a.id === updatedAppt.id ? updatedAppt : a
+  const getAvailableSlots: AppointmentsCtx["getAvailableSlots"] = (
+    doctorName,
+    date
+  ) => {
+    if (!doctorName || !date) return [];
+    const booked = new Set(
+      appointments
+        .filter((a) => a.doctorName === doctorName && a.date === date)
+        .map((a) => a.slot)
     );
-    setAppointments(updated);
-    saveAppointments(updated);
+    return ALL_SLOTS.filter((s) => !booked.has(s));
   };
 
-  /**
-   * Deletes an appointment by ID and saves to localStorage
-   * @param {string} id - ID of the appointment to delete
-   */
-  const deleteAppointment = (id: string) => {
-    const updated = appointments.filter((a) => a.id !== id);
-    setAppointments(updated);
-    saveAppointments(updated);
+  const addAppointment: AppointmentsCtx["addAppointment"] = async (a) => {
+    setError(null);
+    setLoading(true);
+    try {
+      const created = await apiCreateAppointment({
+        name: a.name,
+        doctorId: a.doctorId,
+        doctorName: a.doctorName,
+        date: a.date,
+        slot: a.slot,
+        purpose: a.purpose,
+      });
+      setAppointments((prev) => [created, ...prev]);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setError(msg || "Failed to create appointment");
+      throw err;
+    } finally {
+      setLoading(false);
+    }
   };
 
-  /**
-   * Returns available time slots for a doctor on a specific date
-   * @param {string} doctorId - ID of the selected doctor
-   * @param {string} date - Selected date
-   * @returns {string[]} Array of available slot strings
-   */
-  const getAvailableSlots = (doctorId: string, date: string): string[] => {
-    const doctor = doctors.find((d) => d.id === doctorId);
-    if (!doctor) return [];
-
-    const bookedSlots = appointments
-      .filter((appt) => appt.doctorId === doctorId && appt.date === date)
-      .map((appt) => appt.slot);
-
-    return doctor.availableSlots.filter((slot) => !bookedSlots.includes(slot));
+  const editAppointment: AppointmentsCtx["editAppointment"] = async (
+    id,
+    patch
+  ) => {
+    setAppointments((prev) =>
+      prev.map((item) =>
+        item.id === id ? { ...item, ...patch, id: item.id } : item
+      )
+    );
   };
+
+  const deleteAppointment: AppointmentsCtx["deleteAppointment"] = async (
+    id
+  ) => {
+    setAppointments((prev) => prev.filter((x) => x.id !== id));
+  };
+
+  const value = useMemo<AppointmentsCtx>(
+    () => ({
+      appointments,
+      addAppointment,
+      editAppointment,
+      deleteAppointment,
+      getAvailableSlots,
+      loading,
+      error,
+    }),
+    [appointments, loading, error]
+  );
 
   return (
-    <AppointmentContext.Provider
-      value={{
-        appointments,
-        selectedAppointment,
-        addAppointment,
-        updateAppointment,
-        deleteAppointment,
-        setSelectedAppointment,
-        getAvailableSlots,
-      }}
-    >
+    <AppointmentContext.Provider value={value}>
       {children}
     </AppointmentContext.Provider>
   );
 };
+
+// Optional direct hook
+export function useAppointmentsFromProvider() {
+  const ctx = useContext(AppointmentContext);
+  if (!ctx)
+    throw new Error(
+      "useAppointments must be used within an AppointmentProvider"
+    );
+  return ctx;
+}
