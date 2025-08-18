@@ -10,6 +10,7 @@ import type { Appointment } from "../types";
 import {
   createAppointment as apiCreateAppointment,
   fetchAppointments as apiFetchAppointments,
+  updateAppointmentById as apiUpdateAppointment,
   deleteAppointmentById as apiDeleteAppointment,
 } from "../services/appointments";
 import { ALL_SLOTS } from "../data/doctors";
@@ -87,15 +88,32 @@ export const AppointmentProvider: React.FC<PropsWithChildren> = ({
     }
   };
 
-  const editAppointment: AppointmentsCtx["editAppointment"] = async (
-    id,
-    patch
-  ) => {
-    setAppointments((prev) =>
-      prev.map((item) =>
-        item.id === id ? { ...item, ...patch, id: item.id } : item
-      )
-    );
+  const editAppointment = async (id: string, patch: Partial<Appointment>) => {
+    setError(null);
+    setLoading(true);
+    try {
+      // merge with existing so required fields are always present
+      const existing = appointments.find((a) => a.id === id);
+      if (!existing) throw new Error("Appointment not found");
+
+      const payload = {
+        name: patch.name ?? existing.name,
+        doctorId: patch.doctorId ?? existing.doctorId,
+        doctorName: patch.doctorName ?? existing.doctorName,
+        date: patch.date ?? existing.date,
+        slot: patch.slot ?? existing.slot,
+        purpose: patch.purpose ?? existing.purpose,
+      };
+
+      const updated = await apiUpdateAppointment(id, payload);
+      setAppointments((prev) => prev.map((x) => (x.id === id ? updated : x)));
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : String(e);
+      setError(msg || "Failed to update appointment");
+      throw e;
+    } finally {
+      setLoading(false);
+    }
   };
 
   const deleteAppointment = async (id: string) => {
