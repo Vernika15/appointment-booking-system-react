@@ -6,6 +6,8 @@ type AppointmentsCtx = {
   addAppointment: (a: Omit<Appointment, "id">) => Promise<void>;
   editAppointment: (id: string, patch: Partial<Appointment>) => Promise<void>;
   deleteAppointment: (id: string) => Promise<void>;
+  getAvailableSlots: (doctorName: string, date: string) => string[];
+  initialLoading: boolean;
   loading: boolean;
   error: string | null;
 };

@@ -1,10 +1,4 @@
-import React, {
-  createContext,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import type { PropsWithChildren } from "react";
 import type { Appointment } from "../types";
 import {
@@ -14,6 +8,7 @@ import {
   deleteAppointmentById as apiDeleteAppointment,
 } from "../services/appointments";
 import { ALL_SLOTS } from "../data/doctors";
+import { AppointmentContext } from "./AppointmentContext";
 
 export type AppointmentsCtx = {
   appointments: Appointment[];
@@ -26,8 +21,7 @@ export type AppointmentsCtx = {
   error: string | null;
 };
 
-// 👉 Ensure this is a **named export**
-export const AppointmentContext = createContext<AppointmentsCtx | null>(null);
+// export const AppointmentContext = createContext<AppointmentsCtx | null>(null);
 
 export const AppointmentProvider: React.FC<PropsWithChildren> = ({
   children,
@@ -149,12 +143,11 @@ export const AppointmentProvider: React.FC<PropsWithChildren> = ({
   );
 };
 
-// Optional direct hook
-export function useAppointmentsFromProvider() {
-  const ctx = useContext(AppointmentContext);
-  if (!ctx)
-    throw new Error(
-      "useAppointments must be used within an AppointmentProvider"
-    );
-  return ctx;
-}
+// export function useAppointmentsFromProvider() {
+//   const ctx = useContext(AppointmentContext);
+//   if (!ctx)
+//     throw new Error(
+//       "useAppointments must be used within an AppointmentProvider"
+//     );
+//   return ctx;
+// }
